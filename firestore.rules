@@ -1,0 +1,258 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Hardened Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId;
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNumber(data, field, minVal, maxVal) {
+      return !(field in data) || (data[field] is number && data[field] >= minVal && data[field] <= maxVal);
+    }
+
+    function isValidPrivacy(val) {
+      return val in ['private', 'unlisted', 'public'];
+    }
+
+    function isValidQueueStatus(val) {
+      return val in [
+        'pending',
+        'analyzing',
+        'ready',
+        'uploading',
+        'uploaded',
+        'failed',
+        'needs_review',
+        'skipped'
+      ];
+    }
+
+    function isValidStringArray(list, maxLen) {
+      return list is list
+        && list.size() <= maxLen
+        && (list.size() == 0 || list[0] is string);
+    }
+
+    // --- Entity Validation Blueprints (no resource/diff calls inside) ---
+    function isValidAccount(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'driveFolderUrl', 'driveFolderId',
+          'privacy', 'videosPerDay', 'timezone', 'publishTimes',
+          'isRunning', 'autoAnalyzeBeforeUpload', 'maxRetries',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'driveFolderUrl', 'driveFolderId',
+          'channelId', 'channelTitle', 'privacy', 'videosPerDay',
+          'timezone', 'publishTimes', 'aiInstructions', 'categoryId',
+          'defaultLanguage', 'isRunning', 'autoAnalyzeBeforeUpload',
+          'maxRetries', 'lastScannedAt', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.driveFolderUrl is string && data.driveFolderUrl.size() >= 1 && data.driveFolderUrl.size() <= 500
+        && data.driveFolderId is string && data.driveFolderId.size() >= 5 && data.driveFolderId.size() <= 128 && data.driveFolderId.matches('^[a-zA-Z0-9_\\-]+$')
+        && isOptionalBoundedString(data, 'channelId', 128)
+        && isOptionalBoundedString(data, 'channelTitle', 120)
+        && data.privacy is string && isValidPrivacy(data.privacy)
+        && data.videosPerDay is number && data.videosPerDay >= 1 && data.videosPerDay <= 24
+        && data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 64
+        && isValidStringArray(data.publishTimes, 24)
+        && isOptionalBoundedString(data, 'aiInstructions', 1000)
+        && isOptionalBoundedString(data, 'categoryId', 8)
+        && isOptionalBoundedString(data, 'defaultLanguage', 16)
+        && data.isRunning is bool
+        && data.autoAnalyzeBeforeUpload is bool
+        && data.maxRetries is number && data.maxRetries >= 0 && data.maxRetries <= 10
+        && isOptionalBoundedString(data, 'lastScannedAt', 64)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQueueItem(data, userId) {
+      return data.keys().hasAll([
+          'ownerId', 'accountId', 'driveFileId', 'fileName',
+          'mimeType', 'sizeBytes', 'status', 'title',
+          'description', 'caption', 'hashtags', 'retryCount',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'accountId', 'driveFileId', 'fileName',
+          'mimeType', 'sizeBytes', 'durationMillis', 'thumbnailLink',
+          'driveCreatedTime', 'status', 'title', 'description',
+          'caption', 'hashtags', 'analysisSummary', 'youtubeVideoId',
+          'youtubeUrl', 'uploadedPrivacy', 'uploadedAt',
+          'scheduledSlotKey', 'retryCount', 'lastError',
+          'createdAt', 'updatedAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isValidId(data.accountId)
+        && data.driveFileId is string && data.driveFileId.size() >= 5 && data.driveFileId.size() <= 128 && data.driveFileId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 300
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 120
+        && data.sizeBytes is number && data.sizeBytes >= 0 && data.sizeBytes <= 1000000000000
+        && isOptionalNumber(data, 'durationMillis', 0, 864000000)
+        && isOptionalBoundedString(data, 'thumbnailLink', 1000)
+        && isOptionalBoundedString(data, 'driveCreatedTime', 64)
+        && data.status is string && isValidQueueStatus(data.status)
+        && data.title is string && data.title.size() <= 100
+        && data.description is string && data.description.size() <= 5000
+        && data.caption is string && data.caption.size() <= 500
+        && isValidStringArray(data.hashtags, 25)
+        && isOptionalBoundedString(data, 'analysisSummary', 1000)
+        && isOptionalBoundedString(data, 'youtubeVideoId', 64)
+        && isOptionalBoundedString(data, 'youtubeUrl', 256)
+        && (!('uploadedPrivacy' in data) || isValidPrivacy(data.uploadedPrivacy))
+        && isOptionalBoundedString(data, 'uploadedAt', 64)
+        && isOptionalBoundedString(data, 'scheduledSlotKey', 64)
+        && data.retryCount is number && data.retryCount >= 0 && data.retryCount <= 50
+        && isOptionalBoundedString(data, 'lastError', 1000)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidActivityLog(data, userId) {
+      return data.keys().hasAll(['ownerId', 'level', 'action', 'message', 'createdAt'])
+        && data.keys().hasOnly([
+          'ownerId', 'accountId', 'accountName', 'level',
+          'action', 'message', 'driveFileId', 'youtubeVideoId', 'createdAt'
+        ])
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isOptionalBoundedString(data, 'accountId', 128)
+        && isOptionalBoundedString(data, 'accountName', 120)
+        && data.level in ['info', 'success', 'warning', 'error']
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 64
+        && data.message is string && data.message.size() >= 1 && data.message.size() <= 1000
+        && isOptionalBoundedString(data, 'driveFileId', 128)
+        && isOptionalBoundedString(data, 'youtubeVideoId', 64)
+        && data.createdAt is timestamp;
+    }
+
+    // --- Owner-Scoped Subcollections ---
+    match /users/{userId}/accounts/{accountId} {
+      allow get: if isValidId(userId) && isValidId(accountId) && isVerifiedOwner(userId);
+      allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isValidId(userId)
+        && isValidId(accountId)
+        && isVerifiedOwner(userId)
+        && isValidAccount(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidId(accountId)
+        && isVerifiedOwner(userId)
+        && isValidAccount(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update configuration
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'driveFolderUrl', 'driveFolderId', 'channelId',
+            'channelTitle', 'privacy', 'videosPerDay', 'timezone',
+            'publishTimes', 'aiInstructions', 'categoryId',
+            'defaultLanguage', 'autoAnalyzeBeforeUpload', 'maxRetries', 'updatedAt'
+          ])
+          // Action: Toggle scheduler state
+          || incoming().diff(existing()).affectedKeys().hasOnly(['isRunning', 'updatedAt'])
+          // Action: Record scan timestamp or channel binding
+          || incoming().diff(existing()).affectedKeys().hasOnly(['lastScannedAt', 'channelId', 'channelTitle', 'updatedAt'])
+        );
+
+      allow delete: if isValidId(userId) && isValidId(accountId) && isVerifiedOwner(userId);
+    }
+
+    match /users/{userId}/queue/{queueItemId} {
+      allow get: if isValidId(userId) && isValidId(queueItemId) && isVerifiedOwner(userId);
+      allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isValidId(userId)
+        && isValidId(queueItemId)
+        && isVerifiedOwner(userId)
+        && isValidQueueItem(incoming(), userId)
+        && queueItemId == (incoming().accountId + '_' + incoming().driveFileId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(userId)/accounts/$(incoming().accountId));
+
+      allow update: if isValidId(userId)
+        && isValidId(queueItemId)
+        && isVerifiedOwner(userId)
+        && isValidQueueItem(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().accountId == existing().accountId
+        && incoming().driveFileId == existing().driveFileId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        // Terminal state lock: uploaded videos can never be rolled back or re-uploaded
+        && existing().status != 'uploaded'
+        && (
+          // Action: Save / edit metadata from AI or inline editor
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'description', 'caption', 'hashtags',
+            'analysisSummary', 'status', 'lastError', 'updatedAt'
+          ])
+          // Action: Transition upload / retry / review / skip state
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'retryCount', 'lastError', 'scheduledSlotKey',
+            'youtubeVideoId', 'youtubeUrl', 'uploadedPrivacy', 'uploadedAt', 'updatedAt'
+          ])
+          // Action: Refresh Drive file metadata during scan
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'fileName', 'mimeType', 'sizeBytes', 'durationMillis',
+            'thumbnailLink', 'driveCreatedTime', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isValidId(userId) && isValidId(queueItemId) && isVerifiedOwner(userId);
+    }
+
+    match /users/{userId}/logs/{logId} {
+      allow get: if isValidId(userId) && isValidId(logId) && isVerifiedOwner(userId);
+      allow list: if isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isValidId(userId)
+        && isValidId(logId)
+        && isVerifiedOwner(userId)
+        && isValidActivityLog(incoming(), userId)
+        && incoming().createdAt == request.time;
+
+      // Append-only audit logs: forbid edits
+      allow update: if false;
+
+      allow delete: if isValidId(userId) && isValidId(logId) && isVerifiedOwner(userId);
+    }
+  }
+}

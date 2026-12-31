@@ -1,0 +1,6 @@
+{
+  "name": "RelayDesk",
+  "description": "Multi-account Google Drive to YouTube publishing studio with AI metadata generation, configurable schedules, and a downloadable Ubuntu automation kit.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

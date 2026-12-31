@@ -1,0 +1,312 @@
+{
+  "entities": {
+    "Account": {
+      "title": "Account",
+      "description": "A user-owned YouTube publishing account configuration linked to a Google Drive folder and schedule.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "driveFolderUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "driveFolderId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "channelId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "channelTitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "privacy": {
+          "type": "string",
+          "enum": ["private", "unlisted", "public"]
+        },
+        "videosPerDay": {
+          "type": "number"
+        },
+        "timezone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "publishTimes": {
+          "type": "array",
+          "description": "List of HH:MM 24-hour publishing slots (max 24)"
+        },
+        "aiInstructions": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "categoryId": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "defaultLanguage": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "isRunning": {
+          "type": "boolean"
+        },
+        "autoAnalyzeBeforeUpload": {
+          "type": "boolean"
+        },
+        "maxRetries": {
+          "type": "number"
+        },
+        "lastScannedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "driveFolderUrl",
+        "driveFolderId",
+        "privacy",
+        "videosPerDay",
+        "timezone",
+        "publishTimes",
+        "isRunning",
+        "autoAnalyzeBeforeUpload",
+        "maxRetries",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QueueItem": {
+      "title": "QueueItem",
+      "description": "A single de-duplicated Google Drive video queued for an account, tracked deterministically by accountId_driveFileId.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "driveFileId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "sizeBytes": {
+          "type": "number"
+        },
+        "durationMillis": {
+          "type": "number"
+        },
+        "thumbnailLink": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "driveCreatedTime": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "analyzing",
+            "ready",
+            "uploading",
+            "uploaded",
+            "failed",
+            "needs_review",
+            "skipped"
+          ]
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 5000
+        },
+        "caption": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "hashtags": {
+          "type": "array",
+          "description": "Up to 25 SEO hashtags"
+        },
+        "analysisSummary": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "youtubeVideoId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "youtubeUrl": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "uploadedPrivacy": {
+          "type": "string",
+          "enum": ["private", "unlisted", "public"]
+        },
+        "uploadedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "scheduledSlotKey": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "retryCount": {
+          "type": "number"
+        },
+        "lastError": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "accountId",
+        "driveFileId",
+        "fileName",
+        "mimeType",
+        "sizeBytes",
+        "status",
+        "title",
+        "description",
+        "caption",
+        "hashtags",
+        "retryCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Append-only audit record for scans, AI metadata generation, uploads, retries, and errors.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "accountId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "accountName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "level": {
+          "type": "string",
+          "enum": ["info", "success", "warning", "error"]
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "driveFileId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "youtubeVideoId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "timestamp"
+        }
+      },
+      "required": [
+        "ownerId",
+        "level",
+        "action",
+        "message",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": {
+        "$ref": "#/entities/Account"
+      },
+      "description": "Per-user YouTube publishing accounts and schedule configurations."
+    },
+    "/users/{userId}/queue/{queueItemId}": {
+      "schema": {
+        "$ref": "#/entities/QueueItem"
+      },
+      "description": "De-duplicated Google Drive video queue items keyed as accountId_driveFileId."
+    },
+    "/users/{userId}/logs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/ActivityLog"
+      },
+      "description": "Append-only operational activity logs scoped to the owner."
+    }
+  }
+}
